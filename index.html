@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Twin Canvas Editor - 1080x1350</title>
+    <title>Chuu photo editor</title>
     <!-- นำเข้าไลบรารี Fabric.js -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.1/fabric.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;600;700&display=swap" rel="stylesheet">
@@ -386,8 +386,10 @@
             ];
             shape = new fabric.Polygon(starPoints, config);
         } else if (type === 'heart') {
-            const heartPath = 'M 10,30 A 20,20 0,0,1 50,30 A 20,20 0,0,1 90,30 Q 90,60 50,90 Q 10,60 10,30 z';
-            shape = new fabric.Path(heartPath, { ...config, scaleX: 2.5, scaleY: 2.5 });
+            // อัปเดต Path ให้เป็นแบบเดียวกับไอคอน UI
+            const heartPath = 'M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z';
+            // ปรับ Scale ขึ้นเป็น 7 เพื่อให้ขนาดพอดีกับ Canvas ใหญ่
+            shape = new fabric.Path(heartPath, { ...config, scaleX: 7, scaleY: 7 });
         }
         
         if(shape) {
