@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Twin Canvas Editor - 1080x1350</title>
+    <!-- นำเข้าไลบรารี Fabric.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.1/fabric.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary-bg: #ececec;
+            --ui-bg: #ffffff;
+            --mint-green: #a8e6cf;
+            --icon-color: #8b7364;
+        }
+        body {
+            font-family: 'Prompt', sans-serif;
+            background-color: var(--primary-bg);
+            margin: 0;
+            padding: 80px 30px 30px 30px;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            gap: 40px;
+        }
+        
+        /* ลวดลายด้านบน (Polka Dots) */
+        .top-pattern {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 60px;
+            background-color: #c9efe2;
+            background-image: radial-gradient(#8b7364 20%, transparent 20%), radial-gradient(#8b7364 20%, transparent 20%);
+            background-size: 50px 50px;
+            background-position: 0 0, 25px 25px;
+            z-index: -1;
+        }
+
+        .toolbar {
+            background: var(--ui-bg);
+            padding: 40px 30px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.03);
+            width: 260px;
+            display: flex;
+            flex-direction: column;
+            gap: 25px;
+        }
+        
+        .logo-container {
+            text-align: center;
+            margin-bottom: 10px;
+        }
+        .logo-container img {
+            max-width: 100%;
+            max-height: 40px;
+            font-size: 24px;
+            font-weight: 800;
+            color: #000;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        
+        label { 
+            font-size: 0.75rem; 
+            font-weight: 600; 
+            color: #222; 
+        }
+
+        /* ปุ่มอัปโหลดรูปภาพแนวใหม่ */
+        .upload-wrapper {
+            position: relative;
+            height: 36px;
+            display: flex;
+            align-items: center;
+            cursor: pointer;
+        }
+        .upload-wrapper input[type="file"] {
+            display: none;
+        }
+        .upload-bg {
+            position: absolute;
+            left: 40px;
+            right: 0;
+            height: 28px;
+            background: #dcdcdc;
+            border-radius: 8px;
+            z-index: 1;
+        }
+        .upload-btn {
+            position: relative;
+            z-index: 2;
+            background: #ffffff;
+            border: none;
+            border-radius: 12px;
+            padding: 0 20px;
+            height: 34px;
+            font-size: 0.75rem;
+            color: #000;
+            font-family: 'Prompt', sans-serif;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            cursor: pointer;
+            pointer-events: none;
+        }
+
+        /* Color Picker */
+        input[type="color"] {
+            -webkit-appearance: none;
+            border: none;
+            width: 100%;
+            height: 36px;
+            border-radius: 8px;
+            padding: 0;
+            cursor: pointer;
+            background: none;
+        }
+        input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+        input[type="color"]::-webkit-color-swatch { border: none; border-radius: 8px; }
+
+        /* แถบ Elements */
+        .elements-wrapper {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .shapes {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+        .shapes button {
+            background: none;
+            border: none;
+            padding: 0;
+            cursor: pointer;
+            transition: transform 0.2s;
+            display: flex;
+            align-items: center;
+        }
+        .shapes button:hover { transform: scale(1.1); }
+        
+        .delete-btn {
+            background: #dcdcdc;
+            border: none;
+            border-radius: 8px;
+            width: 32px;
+            height: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .delete-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+        .delete-btn:hover:not(:disabled) { background: #cecece; }
+
+        /* ปุ่ม Download */
+        .btn-download {
+            background: var(--mint-green);
+            color: #6b6b6b;
+            font-weight: 700;
+            border: none;
+            border-radius: 12px;
+            padding: 12px;
+            width: 100%;
+            cursor: pointer;
+            font-family: 'Prompt', sans-serif;
+            font-size: 0.85rem;
+            transition: 0.2s;
+            margin-top: 10px;
+        }
+        .btn-download:hover { opacity: 0.85; }
+
+        /* พื้นที่ทำงาน (Canvas) */
+        .workspace {
+            display: flex;
+            flex-direction: column;
+            border-radius: 20px;
+            overflow: hidden;
+            box-shadow: 0 15px 40px rgba(0,0,0,0.08);
+            width: 480px; 
+            background: #fff;
+        }
+        #top-view, .canvas-container {
+            width: 480px !important;
+            height: 300px !important;
+            margin: 0 !important;
+        }
+        .canvas-container canvas {
+            width: 100% !important;
+            height: 100% !important;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="top-pattern"></div>
+
+    <div class="toolbar">
+        <div class="logo-container">
+            <img src="logo.png" alt="logo.png">
+        </div>
+        
+        <div class="control-group">
+            <label>upload photo</label>
+            <div class="upload-wrapper" onclick="document.getElementById('imageLoader').click()">
+                <input type="file" id="imageLoader" accept="image/*" />
+                <div class="upload-bg"></div>
+                <button class="upload-btn">upload file</button>
+            </div>
+        </div>
+
+        <div class="control-group">
+            <label>colors</label>
+            <input type="color" id="colorPicker" value="#a8e6cf">
+        </div>
+
+        <div class="control-group">
+            <label>elements</label>
+            <div class="elements-wrapper">
+                <div class="shapes">
+                    <button onclick="addShape('circle')">
+                        <svg width="26" height="26" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="var(--icon-color)"/></svg>
+                    </button>
+                    <button onclick="addShape('heart')">
+                        <svg width="28" height="28" viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" fill="var(--icon-color)"/></svg>
+                    </button>
+                    <button onclick="addShape('star')">
+                        <svg width="32" height="32" viewBox="0 0 24 24"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z" fill="var(--icon-color)"/></svg>
+                    </button>
+                </div>
+                <button id="deleteBtn" class="delete-btn" onclick="deleteSelected()" disabled>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="3 6 5 6 21 6"></polyline>
+                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                        <line x1="10" y1="11" x2="10" y2="17"></line>
+                        <line x1="14" y1="11" x2="14" y2="17"></line>
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+        <div class="control-group">
+            <button class="btn-download" onclick="saveImage()">Download Photo</button>
+        </div>
+    </div>
+
+    <div class="workspace">
+        <canvas id="top-view" width="1080" height="675"></canvas>
+        <canvas id="bottom-view" width="1080" height="675"></canvas>
+    </div>
+
+<script>
+    const CANVAS_WIDTH = 1080;
+    const CANVAS_HEIGHT = 675;
+
+    let currentColor = document.getElementById('colorPicker').value;
+    let baseImageObj = null;
+    let isSyncing = false;
+
+    const bottomCanvas = new fabric.Canvas('bottom-view', {
+        preserveObjectStacking: true,
+        width: CANVAS_WIDTH,
+        height: CANVAS_HEIGHT,
+        enableRetinaScaling: false 
+    });
+    bottomCanvas.setDimensions({ width: 480, height: 300 }, { cssOnly: true });
+
+    const topCanvasEl = document.getElementById('top-view');
+    const topCtx = topCanvasEl.getContext('2d');
+
+    function syncTopCanvas() {
+        if (isSyncing) return;
+        isSyncing = true;
+
+        const activeObj = bottomCanvas.getActiveObject();
+        if (activeObj) bottomCanvas.discardActiveObject();
+
+        const objs = bottomCanvas.getObjects();
+
+        objs.forEach(o => { 
+            if (o.isBaseImage) o.visible = false; 
+            else o.visible = true; 
+        });
+        bottomCanvas.renderAll(); 
+
+        topCtx.clearRect(0, 0, topCanvasEl.width, topCanvasEl.height);
+        
+        topCtx.globalCompositeOperation = 'source-over';
+        topCtx.fillStyle = currentColor;
+        topCtx.fillRect(0, 0, topCanvasEl.width, topCanvasEl.height);
+
+        topCtx.globalCompositeOperation = 'destination-out';
+        topCtx.drawImage(bottomCanvas.getElement(), 0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+        objs.forEach(o => { 
+            if (o.isBaseImage) o.visible = true; 
+            else o.visible = false; 
+        });
+        bottomCanvas.renderAll();
+
+        if (baseImageObj) {
+            topCtx.globalCompositeOperation = 'destination-over';
+            topCtx.drawImage(bottomCanvas.getElement(), 0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+        } else {
+            topCtx.globalCompositeOperation = 'destination-over';
+            topCtx.fillStyle = '#ffffff';
+            topCtx.fillRect(0, 0, topCanvasEl.width, topCanvasEl.height);
+        }
+
+        objs.forEach(o => o.visible = true);
+        if (activeObj) bottomCanvas.setActiveObject(activeObj);
+        bottomCanvas.renderAll();
+
+        isSyncing = false;
+    }
+
+    bottomCanvas.on('after:render', syncTopCanvas);
+
+    document.getElementById('imageLoader').addEventListener('change', function(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(f) {
+            fabric.Image.fromURL(f.target.result, function(img) {
+                if (baseImageObj) {
+                    bottomCanvas.remove(baseImageObj);
+                }
+
+                const scale = CANVAS_WIDTH / img.width;
+                const centerLeft = (CANVAS_WIDTH - (img.width * scale)) / 2; 
+                const centerTop = (CANVAS_HEIGHT - (img.height * scale)) / 2;
+
+                img.set({
+                    scaleX: scale, 
+                    scaleY: scale,
+                    left: centerLeft, 
+                    top: centerTop,   
+                    originX: 'left',  
+                    originY: 'top',
+                    isBaseImage: true 
+                });
+
+                baseImageObj = img;
+                bottomCanvas.add(img);
+                bottomCanvas.sendToBack(img); 
+                bottomCanvas.setActiveObject(img); 
+            });
+        };
+        reader.readAsDataURL(file);
+    });
+
+    document.getElementById('colorPicker').addEventListener('input', function(e) {
+        currentColor = e.target.value;
+        bottomCanvas.getObjects().forEach(obj => {
+            if (!obj.isBaseImage) {
+                obj.set('fill', currentColor);
+            }
+        });
+        bottomCanvas.renderAll();
+    });
+
+    function addShape(type) {
+        let shape;
+        const config = {
+            left: CANVAS_WIDTH / 2, top: CANVAS_HEIGHT / 2, fill: currentColor,
+            originX: 'center', originY: 'center',
+            transparentCorners: false, cornerColor: 'white', cornerStrokeColor: '#333', borderColor: '#333',
+            cornerSize: 24, padding: 10
+        };
+
+        if (type === 'circle') {
+            shape = new fabric.Circle({ radius: 80, ...config });
+        } else if (type === 'star') {
+            const starPoints = [
+                {x: 80, y: 0}, {x: 104, y: 52}, {x: 160, y: 60},
+                {x: 120, y: 100}, {x: 132, y: 156}, {x: 80, y: 128},
+                {x: 28, y: 156}, {x: 40, y: 100}, {x: 0, y: 60}, {x: 56, y: 52}
+            ];
+            shape = new fabric.Polygon(starPoints, config);
+        } else if (type === 'heart') {
+            const heartPath = 'M 10,30 A 20,20 0,0,1 50,30 A 20,20 0,0,1 90,30 Q 90,60 50,90 Q 10,60 10,30 z';
+            shape = new fabric.Path(heartPath, { ...config, scaleX: 2.5, scaleY: 2.5 });
+        }
+        
+        if(shape) {
+            bottomCanvas.add(shape);
+            bottomCanvas.setActiveObject(shape);
+            if (baseImageObj) bottomCanvas.sendToBack(baseImageObj);
+        }
+    }
+
+    const deleteBtn = document.getElementById('deleteBtn');
+    bottomCanvas.on('selection:created', () => deleteBtn.disabled = false);
+    bottomCanvas.on('selection:updated', () => deleteBtn.disabled = false);
+    bottomCanvas.on('selection:cleared', () => deleteBtn.disabled = true);
+
+    function deleteSelected() {
+        const activeObjs = bottomCanvas.getActiveObjects();
+        if (activeObjs.length) {
+            activeObjs.forEach(obj => {
+                if (obj.isBaseImage) baseImageObj = null;
+                bottomCanvas.remove(obj);
+            });
+            bottomCanvas.discardActiveObject();
+            bottomCanvas.renderAll();
+        }
+    }
+
+    window.addEventListener('keydown', function(e) {
+        if (e.key === 'Delete' || e.key === 'Backspace') {
+            if (e.target.tagName !== 'INPUT') {
+                deleteSelected();
+            }
+        }
+    });
+
+    function saveImage() {
+        const finalCanvas = document.createElement('canvas');
+        finalCanvas.width = CANVAS_WIDTH;
+        finalCanvas.height = CANVAS_WIDTH * 1.25; 
+        const ctx = finalCanvas.getContext('2d');
+
+        ctx.drawImage(topCanvasEl, 0, 0);
+        
+        const activeObj = bottomCanvas.getActiveObject();
+        if (activeObj) bottomCanvas.discardActiveObject();
+        bottomCanvas.renderAll();
+        
+        ctx.drawImage(document.getElementById('bottom-view'), 0, CANVAS_HEIGHT, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+        if (activeObj) bottomCanvas.setActiveObject(activeObj);
+        bottomCanvas.renderAll();
+
+        const link = document.createElement('a');
+        link.download = 'edited-photo-1080x1350.png';
+        link.href = finalCanvas.toDataURL('image/png');
+        link.click();
+    }
+
+    syncTopCanvas();
+</script>
+</body>
+</html>
