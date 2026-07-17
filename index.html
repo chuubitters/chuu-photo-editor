@@ -116,6 +116,31 @@
             pointer-events: none;
         }
 
+        /* Slider ซูมรูปภาพ (เพิ่มใหม่) */
+        input[type="range"] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+            margin-top: 5px;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            background: var(--icon-color);
+            cursor: pointer;
+            margin-top: -6px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+        input[type="range"]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: #dcdcdc;
+            border-radius: 2px;
+        }
+
         /* Color Picker */
         input[type="color"] {
             -webkit-appearance: none;
@@ -220,9 +245,6 @@
                 width: 100%;
                 max-width: 480px; /* ให้กว้างเท่ากับกรอบรูปบนมือถือ */
             }
-            .upload-wrapper {
-                justify-content: center;
-            }
         }
     </style>
 </head>
@@ -242,6 +264,8 @@
                 <div class="upload-bg"></div>
                 <button class="upload-btn">upload file</button>
             </div>
+            <!-- Slider ซูมรูปภาพ (ซ่อนไว้ก่อนจนกว่าจะอัปโหลดรูป) -->
+            <input type="range" id="imageZoom" min="0.2" max="4" step="0.01" value="1" style="display: none;">
         </div>
 
         <div class="control-group">
@@ -290,6 +314,7 @@
 
     let currentColor = document.getElementById('colorPicker').value;
     let baseImageObj = null;
+    let baseScale = 1; // ตัวแปรเก็บสเกลเริ่มต้น
     let isSyncing = false;
 
     const bottomCanvas = new fabric.Canvas('bottom-view', {
@@ -298,8 +323,6 @@
         height: CANVAS_HEIGHT,
         enableRetinaScaling: false 
     });
-    // ให้ Fabric ใช้ขนาดจริง 1080x675 แล้วให้ CSS จัดการบีบย่อหน้าจอแทน
-    // (เอา setDimensions แบบ cssOnly เดิมออก เพื่อรองรับ aspect-ratio 100%)
 
     const topCanvasEl = document.getElementById('top-view');
     const topCtx = topCanvasEl.getContext('2d');
@@ -362,17 +385,17 @@
                     bottomCanvas.remove(baseImageObj);
                 }
 
+                // [อัปเดต] เปลี่ยนจุดอ้างอิงเป็น center เพื่อให้เวลาซูมมันขยายออกจากตรงกลาง
                 const scale = CANVAS_WIDTH / img.width;
-                const centerLeft = (CANVAS_WIDTH - (img.width * scale)) / 2; 
-                const centerTop = (CANVAS_HEIGHT - (img.height * scale)) / 2;
+                baseScale = scale; // จำค่าเริ่มต้นไว้
 
                 img.set({
                     scaleX: scale, 
                     scaleY: scale,
-                    left: centerLeft, 
-                    top: centerTop,   
-                    originX: 'left',  
-                    originY: 'top',
+                    left: CANVAS_WIDTH / 2, 
+                    top: CANVAS_HEIGHT / 2,   
+                    originX: 'center',  
+                    originY: 'center',
                     isBaseImage: true 
                 });
 
@@ -380,9 +403,34 @@
                 bottomCanvas.add(img);
                 bottomCanvas.sendToBack(img); 
                 bottomCanvas.setActiveObject(img); 
+                
+                // แสดงแถบซูมรูป และรีเซ็ตค่ากลับเป็น 1
+                const zoomSlider = document.getElementById('imageZoom');
+                zoomSlider.style.display = 'block';
+                zoomSlider.value = 1;
             });
         };
         reader.readAsDataURL(file);
+    });
+
+    // Event เมื่อผู้ใช้เลื่อนแถบซูม
+    document.getElementById('imageZoom').addEventListener('input', function(e) {
+        if (baseImageObj) {
+            const zoomLevel = parseFloat(e.target.value);
+            baseImageObj.set({
+                scaleX: baseScale * zoomLevel,
+                scaleY: baseScale * zoomLevel
+            });
+            bottomCanvas.renderAll();
+        }
+    });
+
+    // ซิงค์แถบซูมให้ตรงกัน ในกรณีที่ผู้ใช้เอานิ้วลากขยายรูปตรงๆ บน Canvas
+    bottomCanvas.on('object:scaling', function(e) {
+        if (e.target && e.target.isBaseImage) {
+            const currentZoom = e.target.scaleX / baseScale;
+            document.getElementById('imageZoom').value = currentZoom;
+        }
     });
 
     document.getElementById('colorPicker').addEventListener('input', function(e) {
@@ -434,7 +482,10 @@
         const activeObjs = bottomCanvas.getActiveObjects();
         if (activeObjs.length) {
             activeObjs.forEach(obj => {
-                if (obj.isBaseImage) baseImageObj = null;
+                if (obj.isBaseImage) {
+                    baseImageObj = null;
+                    document.getElementById('imageZoom').style.display = 'none'; // ซ่อนแถบซูมถ้ารูปถูกลบ
+                }
                 bottomCanvas.remove(obj);
             });
             bottomCanvas.discardActiveObject();
